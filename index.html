@@ -76,7 +76,17 @@
             transition: all 0.2s;
             font-family: 'Courier New', Courier, monospace;
         }
-        button:hover {
+	/* Only apply hover effects on devices with a mouse */
+        @media (hover: hover) and (pointer: fine) {
+            button:hover {
+                background-color: var(--retro-green);
+                color: black;
+                border-color: var(--retro-green);
+            }
+        }
+        
+        /* Provide a quick flash of color when actively tapped on mobile */
+        button:active {
             background-color: var(--retro-green);
             color: black;
             border-color: var(--retro-green);
