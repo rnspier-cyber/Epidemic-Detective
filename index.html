@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Epidemic Detective</title>
+    <style>
+        :root {
+            --retro-green: #39ff14;
+            --bg-dark: #121212;
+            --text-light: #e0e0e0;
+            --box-bg: #1e1e1e;
+        }
+        body {
+            font-family: 'Courier New', Courier, monospace;
+            background-color: var(--bg-dark);
+            color: var(--text-light);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+        #game-container {
+            width: 100%;
+            max-width: 800px;
+            background: var(--box-bg);
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+        }
+        /* Retro Screen Styles */
+        .retro-text {
+            color: var(--retro-green);
+            text-shadow: 0 0 5px var(--retro-green);
+            text-align: center;
+        }
+        pre {
+            font-size: 12px;
+            line-height: 1.2;
+            overflow-x: auto;
+        }
+        h1, h2, h3 { text-align: center; }
+        
+        /* Game UI Styles */
+        .stats-bar {
+            display: flex;
+            justify-content: space-between;
+            border-bottom: 2px solid #444;
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+            font-weight: bold;
+            font-size: 1.1em;
+        }
+        .scenario-box {
+            background: #2a2a2a;
+            padding: 15px;
+            border-left: 5px solid var(--retro-green);
+            margin-bottom: 20px;
+            font-size: 1.1em;
+            line-height: 1.5;
+        }
+        .options-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        button {
+            background-color: #333;
+            color: white;
+            border: 1px solid #555;
+            padding: 15px;
+            font-size: 1em;
+            cursor: pointer;
+            border-radius: 5px;
+            transition: all 0.2s;
+            font-family: 'Courier New', Courier, monospace;
+        }
+        button:hover {
+            background-color: var(--retro-green);
+            color: black;
+            border-color: var(--retro-green);
+        }
+        button:disabled {
+            background-color: #222;
+            color: #666;
+            cursor: not-allowed;
+            border-color: #333;
+        }
+        .selected {
+            background-color: #5a5a5a;
+            border-color: var(--retro-green);
+        }
+        
+        /* Utility Classes */
+        .hidden { display: none !important; }
+        .feedback {
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            font-weight: bold;
+            text-align: center;
+        }
+        .correct { background-color: rgba(57, 255, 20, 0.2); border: 1px solid var(--retro-green); }
+        .incorrect { background-color: rgba(255, 50, 50, 0.2); border: 1px solid #ff3232; color: #ff9999;}
+        
+        .summary-box {
+            background: #222;
+            padding: 15px;
+            border-radius: 5px;
+            line-height: 1.6;
+            margin-bottom: 20px;
+            font-size: 0.95em;
+        }
+        .step-title {
+            color: var(--retro-green);
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="start-screen">
+        <div class="retro-text">
+<pre>
+  ______ _____ _____ _____  ______ __  __ _____ _____ 
+ |  ____|  __ \_   _|  __ \|  ____|  \/  |_   _/ ____|
+ | |__  | |__) || | | |  | | |__  | \  / | | || |     
+ |  __| |  ___/ | | | |  | |  __| | |\/| | | || |     
+ | |____| |    _| |_| |__| | |____| |  | |_| || |____ 
+ |______|_|   |_____|_____/|______|_|  |_|_____\_____|
+       __  __ ______ _____ _____ _____          _     
+      |  \/  |  ____|  __ \_   _/ ____|   /\   | |    
+      | \  / | |__  | |  | || || |       /  \  | |    
+      | |\/| |  __| | |  | || || |      / /\ \ | |    
+      | |  | | |____| |__| || || |____ / ____ \| |____
+      |_|  |_|______|_____/_____\_____/_/    \_\______|
+</pre>
+            <h2>Disease Detective Division</h2>
+            <p>Your mission: Diagnose 20 patients correctly.</p>
+            <p>10 mistakes, and you lose your medical license.</p>
+        </div>
+        <button style="width: 100%; margin-top: 20px; font-size: 1.2em; font-weight: bold;" onclick="startGame()">INITIALIZE DATABASE</button>
+    </div>
+
+    <div id="game-screen" class="hidden">
+        <div class="stats-bar">
+            <span id="score-display">Cures: 0/20</span>
+            <span id="rank-display">Rank: Med Student</span>
+            <span id="mistakes-display" style="color: #ff5555;">Mistakes: 0/10</span>
+        </div>
+
+        <div id="gameplay-area">
+            <div class="scenario-box" id="scenario-text">Loading patient file...</div>
+            
+            <h3 class="step-title" id="step-title">Step 1: Initial Suspicion</h3>
+            <p id="step-instruction" style="text-align: center; margin-bottom: 15px;">Based on the symptoms, what do you suspect?</p>
+            
+            <div class="options-grid" id="options-container">
+                </div>
+        </div>
+
+        <div id="feedback-area" class="hidden">
+            <div id="feedback-message" class="feedback"></div>
+            <div id="disease-summary" class="summary-box"></div>
+            <button style="width: 100%;" onclick="nextPatient()">BRING IN THE NEXT PATIENT</button>
+        </div>
+    </div>
+
+    <div id="game-over-screen" class="hidden retro-text">
+<pre>
+  _____          __  __ ______    ______      ________ _____  
+ / ____|   /\   |  \/  |  ____|  / __ \ \    / /  ____|  __ \ 
+| |  __   /  \  | \  / | |__    | |  | \ \  / /| |__  | |__) |
+| | |_ | / /\ \ | |\/| |  __|   | |  | |\ \/ / |  __| |  _  / 
+| |__| |/ ____ \| |  | | |____  | |__| | \  /  | |____| | \ \ 
+ \_____/_/    \_\_|  |_|______|  \____/   \/   |______|_|  \_\
+</pre>
+        <h2>Your medical license has been revoked.</h2>
+        <p>You made too many critical errors. The microbes won.</p>
+        <button style="width: 100%; margin-top: 20px;" onclick="location.reload()">RE-ENROLL IN MED SCHOOL</button>
+    </div>
+
+    <div id="win-screen" class="hidden retro-text">
+<pre>
+ __          _______ _   _ _   _ ______ _____  
+ \ \        / /_   _| \ | | \ | |  ____|  __ \ 
+  \ \  /\  / /  | | |  \| |  \| | |__  | |__) |
+   \ \/  \/ /   | | | . ` | . ` |  __| |  _  / 
+    \  /\  /   _| |_| |\  | |\  | |____| | \ \ 
+     \/  \/   |_____|_| \_|_| \_|______|_|  \_\
+</pre>
+        <h2>Nobel Prize Winner!</h2>
+        <p>You successfully diagnosed 20 patients and saved countless lives.</p>
+        <button style="width: 100%; margin-top: 20px;" onclick="location.reload()">PLAY AGAIN</button>
+    </div>
+</div>
+
+<script>
+    // --- DISEASE DATABASE ---
+    // You can easily add the rest of the 48 diseases to this array later by following the same JSON structure.
+const fullDiseaseDatabase = [
+        {
+            name: "Malaria",
+            symptoms: "Patient recently returned from Sub-Saharan Africa. Presents with cyclical high fevers every 48 hours, severe chills, profound sweating, and fatigue. Blood work shows anemia.",
+            options: ["Malaria", "Influenza", "COVID-19", "Tuberculosis"],
+            tests: ["Blood smear (Giemsa stain)", "Chest X-ray", "Throat swab PCR", "Sputum culture"],
+            summary: "<strong>Pathology:</strong> Caused by Plasmodium parasites transmitted by Anopheles mosquitoes. Parasites multiply in the liver and then infect red blood cells.<br><strong>Symptoms:</strong> Cyclical fevers, chills, sweats, anemia.<br><strong>Treatment:</strong> Antimalarial drugs like Artemisinin-based combination therapies (ACTs).<br><strong>Prognosis:</strong> Excellent if treated early; fatal if complicated.",
+            testRationale: "A blood smear stained with Giemsa allows the epidemiologist to visually identify the actual Plasmodium parasites inside the patient's red blood cells under a microscope."
+        },
+        {
+            name: "Rabies",
+            symptoms: "Patient reports being bitten by a stray bat 3 weeks ago. Now experiencing agitation, hallucinations, excessive salivation, and severe spasms in the throat when trying to drink water.",
+            options: ["Tetanus", "Viral Encephalitis", "Rabies", "Schistosomiasis"],
+            tests: ["Direct fluorescent antibody (DFA) test on brain tissue/saliva", "Blood culture", "Spinal tap (CSF analysis)", "Skin biopsy"],
+            summary: "<strong>Pathology:</strong> Viral infection of the central nervous system transmitted via saliva from infected animals.<br><strong>Symptoms:</strong> Hydrophobia, confusion, excess salivation, paralysis.<br><strong>Treatment:</strong> Post-exposure prophylaxis (vaccine + immunoglobulins) BEFORE symptoms start. No cure once symptoms appear.<br><strong>Prognosis:</strong> Nearly 100% fatal once clinical signs manifest.",
+            testRationale: "The DFA test uses fluorescently labeled antibodies that bind specifically to rabies virus antigens, making the virus glow under a special microscope. In living patients, this is done using saliva or a biopsy from the nape of the neck."
+        },
+        {
+            name: "COVID-19",
+            symptoms: "Patient presents with dry cough, fever, fatigue, and reports a sudden loss of taste and smell. Oxygen saturation is slightly depressed at 93%.",
+            options: ["Influenza", "Strep throat", "COVID-19", "RSV infection"],
+            tests: ["Nasopharyngeal PCR test", "Blood culture", "Urine analysis", "Stool sample"],
+            summary: "<strong>Pathology:</strong> Respiratory illness caused by the SARS-CoV-2 virus.<br><strong>Symptoms:</strong> Fever, cough, loss of taste/smell, shortness of breath.<br><strong>Treatment:</strong> Rest, hydration, antivirals (e.g., Paxlovid) for high risk, oxygen therapy.<br><strong>Prognosis:</strong> Generally good; risk of severe disease in elderly and immunocompromised.",
+            testRationale: "Polymerase Chain Reaction (PCR) amplifies tiny amounts of the SARS-CoV-2 viral RNA from the swab, making it the most sensitive and accurate method to confirm an active infection."
+        },
+        {
+            name: "Tuberculosis",
+            symptoms: "Patient reports a persistent cough lasting over 3 weeks, occasionally coughing up blood. Experiencing night sweats, unexplained weight loss, and fatigue.",
+            options: ["Pneumonia", "Lung Cancer", "Tuberculosis", "Histoplasmosis"],
+            tests: ["Acid-fast bacilli (AFB) sputum smear & culture", "Throat swab", "Complete Blood Count (CBC)", "Allergy panel"],
+            summary: "<strong>Pathology:</strong> Bacterial infection caused by Mycobacterium tuberculosis, primarily affecting the lungs.<br><strong>Symptoms:</strong> Chronic cough with blood, night sweats, weight loss.<br><strong>Treatment:</strong> Prolonged course (6-9 months) of multiple antibiotics (e.g., Isoniazid, Rifampin).<br><strong>Prognosis:</strong> Good if treatment protocol is strictly followed.",
+            testRationale: "Mycobacterium tuberculosis has a waxy cell wall that retains a specific red dye even when washed with acid (Acid-Fast). The smear provides a quick visual, while the culture grows the bacteria to confirm the diagnosis and test for antibiotic resistance."
+        },
+        {
+            name: "Lyme disease",
+            symptoms: "Patient noticed an expanding 'bulls-eye' rash on their leg after a hiking trip in Connecticut. Complains of joint aches, fever, and a stiff neck.",
+            options: ["Lyme disease", "Syphilis", "Ringworm", "Toxoplasmosis"],
+            tests: ["Enzyme immunoassay (EIA) & Western blot", "Skin scraping", "Blood smear", "Throat culture"],
+            summary: "<strong>Pathology:</strong> Caused by Borrelia burgdorferi bacteria, transmitted by blacklegged (deer) ticks.<br><strong>Symptoms:</strong> Erythema migrans (bulls-eye rash), joint pain, neurological issues if untreated.<br><strong>Treatment:</strong> Antibiotics like Doxycycline or Amoxicillin.<br><strong>Prognosis:</strong> Excellent if treated early.",
+            testRationale: "Lyme is diagnosed via a two-step blood test. The EIA screens for antibodies against the bacteria. If positive, a Western blot is performed to confirm the specific proteins, preventing false positives."
+        },
+        {
+            name: "Ebola",
+            symptoms: "Patient recently worked in a healthcare clinic in Central Africa. Presents with sudden fever, severe muscle pain, vomiting, diarrhea, and unexplained internal and external bleeding.",
+            options: ["Malaria", "Ebola", "Hepatitis B", "Amoebiasis"],
+            tests: ["Reverse Transcriptase PCR (RT-PCR) blood test", "Liver enzyme panel", "Stool test for parasites", "Chest X-Ray"],
+            summary: "<strong>Pathology:</strong> Severe, often fatal illness caused by the Ebolavirus affecting human coagulation and immune response.<br><strong>Symptoms:</strong> Hemorrhagic fever, vomiting, internal bleeding.<br><strong>Treatment:</strong> Supportive care (hydration), monoclonal antibodies.<br><strong>Prognosis:</strong> Poor without treatment; fatality rates vary from 25% to 90%.",
+            testRationale: "Because Ebola is an RNA virus, RT-PCR is used to convert the viral RNA into DNA and amplify it, allowing for early and highly specific detection of the virus in the blood."
+        },
+        {
+            name: "Tetanus",
+            symptoms: "Patient stepped on a rusty nail a week ago. Now complaining of jaw cramping ('lockjaw'), muscle spasms in the stomach, and painful muscle stiffness all over the body.",
+            options: ["Rabies", "Polio", "Tetanus", "Guillain-Barré syndrome"],
+            tests: ["Clinical diagnosis (no specific lab test confirms it)", "Blood culture", "Spinal tap", "Nerve conduction study"],
+            summary: "<strong>Pathology:</strong> Caused by a toxin produced by Clostridium tetani bacteria, which interferes with motor neurons.<br><strong>Symptoms:</strong> Lockjaw, severe muscle spasms, rigidity.<br><strong>Treatment:</strong> Tetanus immune globulin (TIG), wound care, antibiotics, muscle relaxants.<br><strong>Prognosis:</strong> Fair if treated early; can be fatal due to respiratory failure.",
+            testRationale: "There are no routine lab tests for Tetanus. The bacteria rarely grow in blood cultures, and the disease is caused by a potent toxin rather than widespread tissue invasion, so doctors must rely entirely on the presentation of symptoms."
+        },
+        {
+            name: "HIV / AIDS",
+            symptoms: "Patient presents with persistent swollen lymph nodes, recurrent oral thrush (Candidiasis), profound unexplained fatigue, and a recent bout of pneumocystis pneumonia.",
+            options: ["Cytomegalovirus infection", "HIV / AIDS", "Leishmaniasis", "Syphilis"],
+            tests: ["Fourth-generation antigen/antibody blood test", "Sputum culture", "Skin biopsy", "Urinalysis"],
+            summary: "<strong>Pathology:</strong> Retrovirus that attacks the body's immune system, specifically CD4 cells.<br><strong>Symptoms:</strong> Opportunistic infections, fatigue, swollen nodes.<br><strong>Treatment:</strong> Antiretroviral therapy (ART).<br><strong>Prognosis:</strong> Excellent with adherence to ART; patients live normal lifespans.",
+            testRationale: "Fourth-generation tests look for both HIV antibodies (proteins the body makes against the virus) and p24 antigens (proteins that are part of the virus itself), allowing for much earlier detection than older tests."
+        },
+        {
+            name: "Syphilis",
+            symptoms: "Patient noticed a single, painless sore (chancre) on their genitals a few weeks ago that healed. Now presenting with a non-itchy rash on the palms of their hands and soles of their feet.",
+            options: ["HIV / AIDS", "Syphilis", "Lyme disease", "Leprosy"],
+            tests: ["RPR or VDRL blood test", "Skin scraping for fungi", "Urine culture", "Throat swab"],
+            summary: "<strong>Pathology:</strong> Sexually transmitted infection caused by the bacterium Treponema pallidum.<br><strong>Symptoms:</strong> Painless sores (primary), rash on palms/soles (secondary), neurological issues (tertiary).<br><strong>Treatment:</strong> Penicillin G injection.<br><strong>Prognosis:</strong> Excellent if treated in primary or secondary stages.",
+            testRationale: "RPR and VDRL are 'nontreponemal' tests. They don't look for the bacteria itself, but rather detect biomarkers released from cellular damage caused by the syphilis spirochete. Positive results are then confirmed with a specific treponemal test."
+        },
+        {
+            name: "Pneumonia (pneumococcal)",
+            symptoms: "Patient has a sudden onset of high fever, shaking chills, and a productive cough with rust-colored sputum. Complains of sharp chest pain when breathing deeply.",
+            options: ["Tuberculosis", "Influenza", "Pneumonia (pneumococcal)", "COVID-19"],
+            tests: ["Chest X-ray and sputum culture", "Blood smear", "Throat swab PCR", "Tuberculin skin test"],
+            summary: "<strong>Pathology:</strong> Lung infection primarily caused by Streptococcus pneumoniae bacteria.<br><strong>Symptoms:</strong> Productive cough, fever, pleuritic chest pain.<br><strong>Treatment:</strong> Antibiotics (e.g., Amoxicillin, Azithromycin).<br><strong>Prognosis:</strong> Very good with prompt treatment, though dangerous for the elderly.",
+            testRationale: "The X-ray confirms the presence of fluid or infiltrates in the lungs (verifying pneumonia), while culturing the sputum allows the lab to identify Streptococcus pneumoniae and determine which antibiotics will kill it."
+        },
+        {
+            name: "Strep throat",
+            symptoms: "Child presents with sudden onset of severe sore throat, pain when swallowing, fever, and swollen, red tonsils with white patches. No cough is present.",
+            options: ["Influenza", "Strep throat", "Adenovirus infection", "RSV infection"],
+            tests: ["Rapid antigen detection test (throat swab)", "Chest X-ray", "Blood culture", "Sputum smear"],
+            summary: "<strong>Pathology:</strong> Infection of the throat and tonsils caused by Group A Streptococcus bacteria.<br><strong>Symptoms:</strong> Sore throat, fever, white patches on tonsils.<br><strong>Treatment:</strong> Antibiotics (Penicillin or Amoxicillin) to prevent rheumatic fever.<br><strong>Prognosis:</strong> Excellent with treatment.",
+            testRationale: "The rapid antigen test detects specific proteins on the surface of Group A Strep bacteria directly from the swab, providing a diagnosis in minutes so antibiotics can be started immediately."
+        },
+        {
+            name: "Hepatitis C",
+            symptoms: "Patient is largely asymptomatic but routine blood work shows elevated liver enzymes. Patient reports a history of intravenous drug use in their 20s. Complains of mild fatigue.",
+            options: ["Hepatitis B", "Hepatitis C", "HIV / AIDS", "Toxoplasmosis"],
+            tests: ["HCV antibody test followed by HCV RNA PCR", "Liver biopsy", "Stool culture", "Urine test"],
+            summary: "<strong>Pathology:</strong> Viral infection that causes liver inflammation, transmitted primarily through blood.<br><strong>Symptoms:</strong> Often asymptomatic until liver damage (cirrhosis) occurs; fatigue, jaundice.<br><strong>Treatment:</strong> Direct-acting antiviral (DAA) pills.<br><strong>Prognosis:</strong> Highly curable (over 95% success rate) with 8-12 weeks of treatment.",
+            testRationale: "The antibody test checks if the patient has ever been exposed to the virus. Because some people clear the virus naturally, an RNA PCR test must follow to see if the virus is currently actively replicating in the blood."
+        },
+        {
+            name: "Histoplasmosis",
+            symptoms: "Patient recently explored caves in the Ohio River Valley. Presents with fever, cough, fatigue, and body aches. Chest X-ray shows small spots on the lungs.",
+            options: ["Tuberculosis", "Coccidioidomycosis (Valley Fever)", "Histoplasmosis", "Pneumonia"],
+            tests: ["Urine or blood antigen enzyme immunoassay (EIA)", "Throat culture", "Sputum smear for AFB", "Nasal swab"],
+            summary: "<strong>Pathology:</strong> Fungal infection caused by breathing in spores of Histoplasma capsulatum, often found in bird/bat droppings.<br><strong>Symptoms:</strong> Fever, cough, fatigue; often resembles pneumonia.<br><strong>Treatment:</strong> Mild cases resolve on their own; severe cases require antifungal meds (Itraconazole).<br><strong>Prognosis:</strong> Good for healthy individuals.",
+            testRationale: "The EIA test detects bits of the fungus (antigens) that are shed into the blood and concentrated in the urine, offering a much faster diagnosis than waiting weeks for a fungal culture to grow."
+        },
+        {
+            name: "Giardiasis",
+            symptoms: "Patient went camping and drank from a mountain stream without filtering the water. Now experiencing greasy, foul-smelling diarrhea, stomach cramps, and excessive gas.",
+            options: ["Cholera", "Amoebiasis", "Giardiasis", "Cyclosporiasis"],
+            tests: ["Stool ova and parasite (O&P) exam", "Blood culture", "Colonoscopy", "Urine analysis"],
+            summary: "<strong>Pathology:</strong> Diarrheal disease caused by the microscopic parasite Giardia.<br><strong>Symptoms:</strong> Greasy diarrhea, gas, stomach cramps, dehydration.<br><strong>Treatment:</strong> Prescription drugs like Metronidazole or Tinidazole.<br><strong>Prognosis:</strong> Excellent; clears up with proper medication.",
+            testRationale: "An O&P exam involves taking a stool sample, staining it, and looking directly under a microscope for the cysts (dormant stage) or trophozoites (active stage) of the Giardia parasite."
+        },
+        {
+            name: "Toxoplasmosis",
+            symptoms: "Pregnant patient is asymptomatic but concerned because she recently cleaned out a litter box used by a stray cat she adopted. She wants to ensure her fetus is safe.",
+            options: ["Cytomegalovirus infection", "Toxoplasmosis", "Lyme disease", "Rubella"],
+            tests: ["Toxoplasma-specific IgG, IgM, and IgA blood tests", "Stool culture", "Throat swab", "Vaginal swab"],
+            summary: "<strong>Pathology:</strong> Infection by the Toxoplasma gondii parasite. Dangerous during pregnancy as it can pass to the fetus.<br><strong>Symptoms:</strong> Often asymptomatic; swollen glands, muscle aches. Can cause fetal blindness or brain damage.<br><strong>Treatment:</strong> Pyrimethamine and sulfadiazine for active/severe infections.<br><strong>Prognosis:</strong> Good for healthy adults; severe risks for fetuses and immunocompromised.",
+            testRationale: "By measuring different types of antibodies, doctors can tell the timeline of the infection. IgM antibodies appear early in an active infection, while IgG antibodies indicate a past infection and long-term immunity."
+        },
+        {
+            name: "Amoebiasis",
+            symptoms: "Patient returns from a trip to a developing nation with poor sanitation. Presents with severe dysentery (bloody diarrhea), abdominal pain, and weight loss.",
+            options: ["Giardiasis", "Amoebiasis", "Ascariasis", "Diarrheal diseases"],
+            tests: ["Stool microscopy and antigen detection", "Blood smear", "Breath test", "Urine culture"],
+            summary: "<strong>Pathology:</strong> Intestinal illness caused by the microscopic parasite Entamoeba histolytica.<br><strong>Symptoms:</strong> Abdominal pain, bloody diarrhea, potential liver abscesses.<br><strong>Treatment:</strong> Antibiotics like Metronidazole, followed by a luminal amebicide.<br><strong>Prognosis:</strong> Good with proper treatment.",
+            testRationale: "Microscopy can visualize the amoeba eating red blood cells in the stool, while antigen detection tests confirm it is specifically Entamoeba histolytica rather than harmless amoebas that look identical."
+        },
+        {
+            name: "Pinworm infection",
+            symptoms: "Parent brings in a 5-year-old child who has been experiencing intense itching around the anus, especially at night, leading to restless sleep.",
+            options: ["Ascariasis", "Pinworm infection", "Candidiasis", "Trichinellosis"],
+            tests: ["'Tape test' around the anus to collect eggs for microscopy", "Stool culture", "Blood draw", "Skin biopsy"],
+            summary: "<strong>Pathology:</strong> Intestinal infection caused by tiny parasitic worms (Enterobius vermicularis).<br><strong>Symptoms:</strong> Anal itching, restless sleep.<br><strong>Treatment:</strong> Over-the-counter or prescription anti-parasitic meds (e.g., Mebendazole).<br><strong>Prognosis:</strong> Excellent, though re-infection is common if hygiene isn't improved.",
+            testRationale: "Female pinworms exit the colon at night to lay eggs around the anus. Pressing clear tape to the skin collects these microscopic eggs, which can then be easily identified under a microscope."
+        },
+        {
+            name: "Hepatitis B",
+            symptoms: "Patient presents with jaundice (yellowing of skin/eyes), dark urine, extreme fatigue, and nausea. Reports unprotected sex with a new partner a few months ago.",
+            options: ["Hepatitis B", "Hepatitis C", "HIV / AIDS", "Syphilis"],
+            tests: ["HBsAg and anti-HBc blood panel", "Liver biopsy", "Urine culture", "Stool exam"],
+            summary: "<strong>Pathology:</strong> Liver infection caused by the Hepatitis B virus, transmitted via blood/bodily fluids.<br><strong>Symptoms:</strong> Jaundice, dark urine, fatigue, abdominal pain.<br><strong>Treatment:</strong> Acute needs rest; Chronic needs antiviral meds (e.g., Entecavir).<br><strong>Prognosis:</strong> Adults usually clear acute infections; chronic infections require lifelong monitoring.",
+            testRationale: "HBsAg tests for the surface antigen of the virus (proving active infection). Anti-HBc tests for antibodies to the core of the virus, helping determine if the infection is acute, chronic, or resolving."
+        },
+        {
+            name: "Influenza",
+            symptoms: "Patient presents in late January with an abrupt onset of high fever, severe muscle aches, headache, and a dry cough. Feels like they were 'hit by a truck.'",
+            options: ["COVID-19", "Strep throat", "Influenza", "Pneumonia"],
+            tests: ["Rapid Influenza Diagnostic Test (RIDT) nasal swab", "Blood culture", "Chest X-ray", "Sputum culture"],
+            summary: "<strong>Pathology:</strong> Respiratory illness caused by influenza viruses.<br><strong>Symptoms:</strong> Sudden fever, muscle aches, headache, fatigue, cough.<br><strong>Treatment:</strong> Rest, fluids, antivirals (Oseltamivir/Tamiflu) if caught in first 48 hours.<br><strong>Prognosis:</strong> Good; usually resolves in 1-2 weeks.",
+            testRationale: "RIDTs work by detecting the viral nucleoprotein antigens in respiratory secretions. They provide results in 10-15 minutes, allowing for rapid prescription of antivirals if caught early enough."
+        },
+        {
+            name: "Polio",
+            symptoms: "Unvaccinated child presents with fever, fatigue, headache, vomiting, and stiffness in the neck. The parents report a sudden onset of weakness and flaccid paralysis in one leg.",
+            options: ["Tetanus", "Polio", "Viral Encephalitis", "Lyme disease"],
+            tests: ["Viral isolation from stool samples or throat swabs", "Blood culture", "Nerve conduction study", "X-ray of the leg"],
+            summary: "<strong>Pathology:</strong> Highly infectious viral disease that invades the nervous system and can cause total paralysis in hours.<br><strong>Symptoms:</strong> Fever, fatigue, limb pain, irreversible paralysis (usually in legs).<br><strong>Treatment:</strong> No cure exists. Treatment is purely supportive (physical therapy, ventilators).<br><strong>Prognosis:</strong> Paralysis is permanent. Preventable via vaccination.",
+            testRationale: "The poliovirus replicates in the intestines and throat. Isolating the actual virus from these areas, particularly from multiple stool samples taken days apart, is the gold standard for confirming the disease."
+        },
+        {
+            name: "Schistosomiasis",
+            symptoms: "Patient bathed in a freshwater lake in Sub-Saharan Africa. Initially had an itchy rash, but weeks later developed fever, chills, and muscle aches. Now noticing blood in their urine.",
+            options: ["Malaria", "Schistosomiasis", "Amoebiasis", "Guinea worm disease"],
+            tests: ["Microscopic examination of stool or urine for parasite eggs", "Blood smear for malaria", "Liver ultrasound", "Throat culture"],
+            summary: "<strong>Pathology:</strong> Acute and chronic disease caused by parasitic worms released by freshwater snails.<br><strong>Symptoms:</strong> Itchy skin, fever, blood in urine or stool.<br><strong>Treatment:</strong> Praziquantel, a prescription medication.<br><strong>Prognosis:</strong> Good with treatment, but chronic untreated cases cause severe organ damage.",
+            testRationale: "Adult schistosome worms live in blood vessels and release thousands of eggs that migrate to the bladder or intestines. Finding these distinctively shaped eggs in urine or stool confirms the diagnosis."
+        },
+        {
+            name: "Sleeping sickness",
+            symptoms: "Patient returns from rural East Africa. Presents with fever, severe headaches, extreme fatigue, and altered sleep patterns (sleeping during the day, awake at night). Reports a painful tsetse fly bite.",
+            options: ["Malaria", "Leishmaniasis", "Sleeping sickness", "Chagas disease"],
+            tests: ["Microscopic examination of blood or lymph node fluid", "Chest X-ray", "Stool test", "Urinalysis"],
+            summary: "<strong>Pathology:</strong> Human African trypanosomiasis, caused by microscopic parasites transmitted by the tsetse fly.<br><strong>Symptoms:</strong> Fever, headaches, joint pains, profound neurological and sleep disturbances.<br><strong>Treatment:</strong> Complex antiparasitic drugs depending on the stage (e.g., Fexinidazole).<br><strong>Prognosis:</strong> Usually fatal without treatment; curable if caught early.",
+            testRationale: "The trypanosome parasites swim freely in the blood and lymphatic fluid. A lab technician can literally watch the parasites wriggling under the microscope in a fresh blood or lymph node aspirate sample."
+        },
+{
+            name: "Adenovirus infection",
+            symptoms: "A 7-year-old patient presents with a severe sore throat, pink eye (conjunctivitis), fever, and a swollen lymph node in front of the ear. They recently attended a crowded summer camp.",
+            options: ["Strep throat", "Adenovirus infection", "Influenza", "RSV infection"],
+            tests: ["Viral PCR of conjunctival or respiratory secretions", "Blood culture", "Chest X-ray", "Skin scraping"],
+            summary: "<strong>Pathology:</strong> A group of highly contagious viruses that affect the respiratory tract, eyes, and intestines.<br><strong>Symptoms:</strong> Cold-like symptoms, sore throat, pink eye, and sometimes diarrhea.<br><strong>Treatment:</strong> Rest, hydration, and over-the-counter pain relievers. No specific antivirals exist.<br><strong>Prognosis:</strong> Excellent; usually resolves on its own within a few days to a couple of weeks.",
+            testRationale: "Polymerase Chain Reaction (PCR) testing is highly sensitive and can accurately differentiate adenovirus from other pathogens like Streptococcus or Influenza, which is crucial since antibiotics won't work."
+        },
+        {
+            name: "Ascariasis",
+            symptoms: "Patient from a rural farming community complains of mild abdominal pain. They recently had a dry cough. Today, they are panicked after passing a large, 10-inch long earthworm-like parasite in their stool.",
+            options: ["Pinworm infection", "Ascariasis", "Tapeworm", "Schistosomiasis"],
+            tests: ["Stool examination for ova and parasites (O&P)", "Blood culture", "Urine analysis", "Throat swab"],
+            summary: "<strong>Pathology:</strong> Infection by Ascaris lumbricoides, a large intestinal roundworm. Eggs are ingested via contaminated soil.<br><strong>Symptoms:</strong> Often asymptomatic, but can cause intestinal blockage or cough when larvae migrate through lungs.<br><strong>Treatment:</strong> Anthelminthic medications like Albendazole or Mebendazole.<br><strong>Prognosis:</strong> Excellent with treatment, though heavy infections in children can stunt growth.",
+            testRationale: "While adult worms are visibly obvious if passed, a microscopic O&P exam of the stool will reveal the distinctively bumpy, thick-shelled Ascaris eggs, confirming the exact species of roundworm."
+        },
+        {
+            name: "Balantidiosis",
+            symptoms: "A pig farmer presents with chronic diarrhea, occasional dysentery (bloody stool), abdominal pain, and nausea. They mention their farm's water supply might be contaminated with pig runoff.",
+            options: ["Amoebiasis", "Giardiasis", "Balantidiosis", "Cholera"],
+            tests: ["Microscopic stool examination for ciliated cysts/trophozoites", "Liver ultrasound", "Blood smear", "Breath test"],
+            summary: "<strong>Pathology:</strong> Intestinal infection caused by Balantidium coli, the only ciliated protozoan known to infect humans. Pigs are the primary reservoir.<br><strong>Symptoms:</strong> Diarrhea, dysentery, abdominal pain.<br><strong>Treatment:</strong> Tetracycline or Metronidazole.<br><strong>Prognosis:</strong> Good with treatment; can be severe in immunocompromised individuals.",
+            testRationale: "Under a microscope, B. coli is highly distinct. It is very large and covered in tiny hairs (cilia) that it uses to swim around in the stool sample."
+        },
+        {
+            name: "Candidiasis",
+            symptoms: "An infant presents with thick, white, cottage-cheese-like patches on the inside of their cheeks and tongue. When scraped off, the underlying tissue is red and bleeds slightly.",
+            options: ["Strep throat", "Candidiasis", "Diphtheria", "Adenovirus infection"],
+            tests: ["KOH (Potassium Hydroxide) prep of a scraping", "Rapid Strep Test", "Blood culture", "Chest X-ray"],
+            summary: "<strong>Pathology:</strong> Fungal infection caused by Candida yeasts, most commonly Candida albicans (oral thrush in this case).<br><strong>Symptoms:</strong> White lesions in the mouth, pain while eating or swallowing.<br><strong>Treatment:</strong> Antifungal medications (like Nystatin drops).<br><strong>Prognosis:</strong> Excellent; easily treated in healthy patients.",
+            testRationale: "Applying Potassium Hydroxide (KOH) to the scraping dissolves the human cells but leaves the tough fungal cells intact, allowing the lab to clearly see the branching yeast structures under a microscope."
+        },
+        {
+            name: "Chagas disease",
+            symptoms: "Patient returning from rural Brazil presents with fever, fatigue, body aches, and a distinct swelling of the eyelids on one side of their face (Romaña's sign). Reports being bitten near the eye by a 'kissing bug'.",
+            options: ["Sleeping sickness", "Leishmaniasis", "Malaria", "Chagas disease"],
+            tests: ["Microscopic examination of fresh blood smear", "Stool culture", "Skin biopsy", "Throat culture"],
+            summary: "<strong>Pathology:</strong> Caused by the parasite Trypanosoma cruzi, transmitted by the feces of the triatomine bug.<br><strong>Symptoms:</strong> Acute phase: swelling at infection site, fever. Chronic phase: severe heart and digestive issues decades later.<br><strong>Treatment:</strong> Antiparasitic drugs (Benznidazole or Nifurtimox) are effective only in the acute phase.<br><strong>Prognosis:</strong> Curable if caught early; chronic stage damage is irreversible and often fatal.",
+            testRationale: "During the early (acute) phase of the infection, the T. cruzi parasites are circulating in high numbers in the bloodstream and can be seen swimming between red blood cells on a microscope slide."
+        },
+        {
+            name: "Coccidioidomycosis (Valley Fever)",
+            symptoms: "Patient living in Phoenix, Arizona presents with a persistent cough, chest pain, fever, and a red, spotty rash on their lower legs. They recently worked outdoors during a dust storm.",
+            options: ["Histoplasmosis", "Tuberculosis", "Coccidioidomycosis (Valley Fever)", "Pneumonia"],
+            tests: ["Blood test for Coccidioides specific IgM and IgG antibodies", "Sputum AFB smear", "Stool culture", "Nasal swab PCR"],
+            summary: "<strong>Pathology:</strong> Fungal infection caused by inhaling Coccidioides spores found in the soil of the southwestern US.<br><strong>Symptoms:</strong> Fatigue, cough, fever, rash, joint pain.<br><strong>Treatment:</strong> Many recover without treatment; severe cases require antifungal medications like Fluconazole.<br><strong>Prognosis:</strong> Usually good, but can cause severe chronic lung or disseminated disease in vulnerable patients.",
+            testRationale: "The antibody test detects the immune system's response to the fungus. IgM indicates a recent/current infection, while IgG indicates a past or resolving infection."
+        },
+        {
+            name: "Creutzfeldt-Jakob disease (vCJD)",
+            symptoms: "Patient in their 30s presents with rapidly progressing dementia, mood changes, muscle twitching, and loss of coordination. Family notes they lived in the UK during the 1990s 'Mad Cow' outbreak.",
+            options: ["Rabies", "Spongiform encephalopathies", "Creutzfeldt-Jakob disease (vCJD)", "Viral Encephalitis"],
+            tests: ["MRI of the brain and tonsil biopsy", "Blood culture", "Spinal tap for bacteria", "Skin allergy test"],
+            summary: "<strong>Pathology:</strong> A rare, fatal brain disorder caused by misfolded proteins (prions) linked to eating contaminated beef.<br><strong>Symptoms:</strong> Rapid cognitive decline, myoclonus (jerky movements), psychiatric symptoms.<br><strong>Treatment:</strong> No cure; purely palliative care to keep the patient comfortable.<br><strong>Prognosis:</strong> Universally fatal, usually within a year of symptom onset.",
+            testRationale: "Variant CJD uniquely causes prion accumulation in lymphoid tissues (like tonsils) before reaching the brain. A tonsil biopsy can detect these prions, while an MRI shows characteristic 'pulvinar signs' (bright spots) in the brain."
+        },
+        {
+            name: "Cryptosporidiosis",
+            symptoms: "Patient presents with profuse, watery diarrhea, stomach cramps, and a slight fever. Several other people from their local community pool have reported similar symptoms.",
+            options: ["Giardiasis", "Cryptosporidiosis", "Amoebiasis", "Cholera"],
+            tests: ["Acid-fast staining of stool sample", "Blood smear", "Liver enzyme panel", "Urine culture"],
+            summary: "<strong>Pathology:</strong> Diarrheal disease caused by microscopic Cryptosporidium parasites, highly resistant to chlorine.<br><strong>Symptoms:</strong> Watery diarrhea, dehydration, cramps.<br><strong>Treatment:</strong> Hydration; Nitazoxanide for healthy individuals.<br><strong>Prognosis:</strong> Self-limiting in healthy people, but can be life-threatening for those with weakened immune systems (e.g., HIV/AIDS).",
+            testRationale: "Cryptosporidium oocysts (eggs) are tiny and hard to see in normal stool preps. Using an acid-fast stain turns the parasites bright red against a blue background, making them easily identifiable."
+        },
+        {
+            name: "Cyclosporiasis",
+            symptoms: "Patient presents with frequent, explosive watery diarrhea, extreme fatigue, and profound weight loss. Reports eating imported fresh raspberries at a banquet a week prior.",
+            options: ["Cyclosporiasis", "Giardiasis", "Ascariasis", "Pinworm infection"],
+            tests: ["Stool microscopy with UV fluorescence", "Blood culture", "Skin allergy test", "Throat culture"],
+            summary: "<strong>Pathology:</strong> Intestinal illness caused by the microscopic parasite Cyclospora cayetanensis, often linked to imported fresh produce.<br><strong>Symptoms:</strong> Watery diarrhea, loss of appetite, bloating, nausea.<br><strong>Treatment:</strong> Antibiotics (Trimethoprim-sulfamethoxazole).<br><strong>Prognosis:</strong> Excellent with proper antibiotic treatment.",
+            testRationale: "Cyclospora oocysts have a unique property: they naturally auto-fluoresce (glow blue or green) when exposed to ultraviolet light under a specialized microscope, allowing for rapid identification."
+        },
+        {
+            name: "Cytomegalovirus infection",
+            symptoms: "A patient who recently received a kidney transplant (and is on immunosuppressants) presents with fever, pneumonia-like symptoms, and declining organ function. Blood tests show a low white blood cell count.",
+            options: ["Toxoplasmosis", "Cytomegalovirus infection", "HIV / AIDS", "Histoplasmosis"],
+            tests: ["Quantitative CMV DNA PCR of the blood", "Chest X-ray only", "Stool culture", "Skin scraping"],
+            summary: "<strong>Pathology:</strong> A common herpesvirus that remains dormant in healthy people but reactivates and causes severe disease in the immunocompromised or fetuses.<br><strong>Symptoms:</strong> Fever, pneumonia, hepatitis, retinitis (blindness).<br><strong>Treatment:</strong> Antiviral drugs like Ganciclovir or Valganciclovir.<br><strong>Prognosis:</strong> Can be fatal or cause graft loss in transplant patients if not aggressively treated.",
+            testRationale: "Because many people carry dormant CMV, simply testing for antibodies isn't enough. A Quantitative PCR test measures exactly how much viral DNA is actively circulating in the blood (viral load) to confirm active disease."
+        },
+        {
+            name: "Dental caries",
+            symptoms: "Patient complains of localized, sharp pain in their lower left jaw, particularly when drinking cold water or eating sugary foods. Visual inspection reveals a dark pit on a molar.",
+            options: ["Strep throat", "Dental caries", "Candidiasis", "Mucormycosis"],
+            tests: ["Clinical dental examination and bitewing X-rays", "Throat swab PCR", "Blood culture", "Sputum smear"],
+            summary: "<strong>Pathology:</strong> Tooth decay caused by acid-producing bacteria (like Streptococcus mutans) feeding on sugars in the mouth and destroying enamel.<br><strong>Symptoms:</strong> Toothache, sensitivity, visible holes or pits in teeth.<br><strong>Treatment:</strong> Dental fillings, crowns, or root canals depending on severity.<br><strong>Prognosis:</strong> Excellent, but untreated cases can lead to severe abscesses and systemic infection.",
+            testRationale: "A dentist's visual inspection with a probe identifies surface cavities, while X-rays reveal decay hidden between teeth or progressing deep into the dentin and nerve pulp."
+        },
+        {
+            name: "Diarrheal diseases",
+            symptoms: "Several passengers on a cruise ship suddenly develop severe nausea, forceful vomiting, and watery diarrhea. The outbreak has spread rapidly through the vessel in 48 hours.",
+            options: ["Diarrheal diseases", "Malaria", "Schistosomiasis", "Tetanus"],
+            tests: ["Stool multiplex PCR panel (testing for Norovirus/Rotavirus)", "Blood smear", "Urinalysis", "Skin biopsy"],
+            summary: "<strong>Pathology:</strong> A broad category of GI illnesses, often caused by highly contagious viruses like Norovirus in closed environments.<br><strong>Symptoms:</strong> Rapid onset of vomiting, watery diarrhea, stomach cramps.<br><strong>Treatment:</strong> Aggressive oral or intravenous rehydration.<br><strong>Prognosis:</strong> Usually resolves in 1-3 days; dangerous primarily due to dehydration in the elderly/young.",
+            testRationale: "A multiplex PCR panel can test a single stool sample for dozens of common viral and bacterial causes of diarrhea simultaneously, quickly identifying the specific outbreak culprit (like Norovirus)."
+        },
+        {
+            name: "Guinea worm disease",
+            symptoms: "Patient from a rural village with stagnant water presents with a painful, burning blister on their lower leg. When they put their foot in cold water to soothe it, a milky white fluid emerges from the sore.",
+            options: ["River blindness", "Guinea worm disease", "Ascariasis", "Leprosy"],
+            tests: ["Visual observation of the worm emerging from the skin", "Blood culture", "Spinal tap", "Chest X-ray"],
+            summary: "<strong>Pathology:</strong> Dracunculiasis, caused by drinking water contaminated with water fleas carrying parasite larvae. The adult worm migrates through the body.<br><strong>Symptoms:</strong> Painful blister, burning sensation, allergic reactions.<br><strong>Treatment:</strong> Slowly extracting the worm by wrapping it around a stick a few centimeters a day. No drugs/vaccines exist.<br><strong>Prognosis:</strong> Non-fatal, but causes severe, debilitating pain and secondary bacterial infections.",
+            testRationale: "Diagnosis is purely clinical. There are no lab tests needed when a 3-foot long parasitic worm is visibly breaking through the patient's skin to release its larvae into water."
+        },
+        {
+            name: "Leishmaniasis",
+            symptoms: "A soldier returning from the Middle East presents with a large, painless, volcano-like ulcer on their arm that has not healed for months. Reports being bitten heavily by sandflies.",
+            options: ["Leprosy", "Syphilis", "Leishmaniasis", "Lyme disease"],
+            tests: ["Skin scraping/biopsy from the edge of the ulcer", "Blood culture", "Stool O&P", "Throat swab"],
+            summary: "<strong>Pathology:</strong> Disease caused by Leishmania parasites transmitted by infected female phlebotomine sandflies.<br><strong>Symptoms:</strong> Cutaneous form causes chronic skin sores. Visceral form causes fever and organ enlargement.<br><strong>Treatment:</strong> Antiparasitic drugs (like Miltefosine or Amphotericin B), though some skin sores heal without treatment.<br><strong>Prognosis:</strong> Skin form usually heals (with scarring); visceral form is fatal if untreated.",
+            testRationale: "Taking a tissue sample from the active edge of the ulcer allows the pathologist to stain the cells and look for the tiny Leishmania parasites (amastigotes) hiding inside the patient's white blood cells."
+        },
+        {
+            name: "Leprosy",
+            symptoms: "Patient presents with light-colored patches of skin on their arms and back. They report they cannot feel hot or cold in these patches. Also experiencing muscle weakness in their hands.",
+            options: ["Lyme disease", "Leprosy", "Syphilis", "Tetanus"],
+            tests: ["Skin slit smear and biopsy", "Blood culture", "Spinal tap", "Urinalysis"],
+            summary: "<strong>Pathology:</strong> A chronic infection caused by Mycobacterium leprae, affecting the skin, peripheral nerves, and mucous membranes.<br><strong>Symptoms:</strong> Discolored skin patches, loss of sensation, numbness, muscle weakness.<br><strong>Treatment:</strong> Multidrug therapy (MDT) using Rifampicin, Dapsone, and Clofazimine for 6-12 months.<br><strong>Prognosis:</strong> Highly curable if caught early; delayed treatment leads to permanent nerve damage and disability.",
+            testRationale: "A skin slit smear involves making a tiny cut in the skin lesion, scraping the tissue fluid, and staining it for acid-fast bacteria. M. leprae cannot be grown in a lab culture, so visual detection is required."
+        },
+        {
+            name: "Leprosy (Hansen's disease)",
+            symptoms: "Patient living in the US South, who occasionally hunts armadillos, presents with a thickened, nodular rash on their face and earlobes, along with severe numbness in their feet.",
+            options: ["Leprosy (Hansen's disease)", "Lyme disease", "Chagas disease", "Mucormycosis"],
+            tests: ["Skin biopsy evaluated for acid-fast bacilli", "Stool culture", "Throat swab PCR", "Liver ultrasound"],
+            summary: "<strong>Pathology:</strong> Hansen's disease (Leprosy) affects peripheral nerves and skin. Nine-banded armadillos are a known natural reservoir in the Americas.<br><strong>Symptoms:</strong> Nodules on skin, loss of feeling, peripheral neuropathy.<br><strong>Treatment:</strong> Multidrug therapy (MDT) antibiotics.<br><strong>Prognosis:</strong> Curable, but nerve damage sustained before treatment cannot be reversed.",
+            testRationale: "The biopsy looks for nerve damage and the presence of Mycobacterium leprae bacteria. The 'acid-fast' stain turns the specific leprosy bacteria bright red under the microscope."
+        },
+        {
+            name: "Mucormycosis",
+            symptoms: "A patient with poorly controlled diabetes (in ketoacidosis) presents with facial swelling, fever, and a rapidly spreading black, necrotic scab (eschar) on the roof of their mouth and nasal cavity.",
+            options: ["Candidiasis", "Histoplasmosis", "Mucormycosis", "Strep throat"],
+            tests: ["Tissue biopsy with fungal stains", "Blood antibody test", "Sputum AFB smear", "Rapid Strep test"],
+            summary: "<strong>Pathology:</strong> A rare, aggressive fungal infection (often 'Black Fungus') caused by mucormycetes molds. Highly dangerous for diabetics and the immunosuppressed.<br><strong>Symptoms:</strong> Facial pain, black lesions inside mouth/nose, eye swelling.<br><strong>Treatment:</strong> Immediate surgical removal of dead tissue and IV antifungal medication (Amphotericin B).<br><strong>Prognosis:</strong> Poor; fatality rate is over 50% even with aggressive treatment.",
+            testRationale: "A tissue biopsy is immediately stained to look for the fungus. Mucormycosis is identified by its distinct, broad, ribbon-like fungal branches (hyphae) that invade blood vessels."
+        },
+        {
+            name: "Pneumonia",
+            symptoms: "A healthy 20-year-old college student presents with a hacking, dry cough, mild fever, and fatigue. They don't feel entirely bedridden, but the cough has persisted for weeks ('Walking Pneumonia').",
+            options: ["Influenza", "Tuberculosis", "Pneumonia", "COVID-19"],
+            tests: ["Chest X-ray and Mycoplasma PCR swab", "Blood smear", "Spinal tap", "Skin allergy test"],
+            summary: "<strong>Pathology:</strong> Infection of the lungs, in this case likely atypical pneumonia caused by Mycoplasma pneumoniae bacteria.<br><strong>Symptoms:</strong> Persistent dry cough, fatigue, mild fever.<br><strong>Treatment:</strong> Macrolide antibiotics like Azithromycin.<br><strong>Prognosis:</strong> Excellent; usually mild, though the cough can linger for weeks.",
+            testRationale: "The X-ray shows patchy infiltrates in the lungs. Because Mycoplasma bacteria lack a cell wall, they don't show up on standard gram stains, so a DNA PCR test is used to confirm their presence."
+        },
+        {
+            name: "Poliomyelitis (polio)",
+            symptoms: "A 60-year-old patient who suffered a severe febrile illness and leg weakness in the 1950s now presents with new, progressive muscle atrophy, joint pain, and profound fatigue decades later.",
+            options: ["Tetanus", "Poliomyelitis (polio)", "Lyme disease", "Creutzfeldt-Jakob disease (vCJD)"],
+            tests: ["Electromyography (EMG) and clinical history", "Spinal tap for active virus", "Throat culture", "Blood smear"],
+            summary: "<strong>Pathology:</strong> Post-Polio Syndrome. The late effects of previous Poliomyelitis nerve damage, as remaining overworked motor neurons finally begin to fail decades after the initial viral infection.<br><strong>Symptoms:</strong> New progressive muscle weakness, fatigue, pain.<br><strong>Treatment:</strong> Energy conservation, physical therapy, pain management. No cure.<br><strong>Prognosis:</strong> Slowly progressive, rarely life-threatening, but significantly affects quality of life.",
+            testRationale: "Because the actual Poliovirus has been gone from the patient's body for decades, lab tests for the virus will be negative. EMG tests electrical activity in muscles to confirm the specific type of nerve damage associated with prior polio."
+        },
+        {
+            name: "River blindness",
+            symptoms: "Patient from rural West Africa presents with severely itchy, leopard-like skin changes, small nodules under the skin, and progressive loss of vision. Reports living near a fast-flowing stream.",
+            options: ["Schistosomiasis", "Trachoma", "River blindness", "Guinea worm disease"],
+            tests: ["Skin snip biopsy", "Blood culture", "Stool O&P", "Chest X-ray"],
+            summary: "<strong>Pathology:</strong> Onchocerciasis, caused by a parasitic worm transmitted by blackflies that breed in fast-flowing rivers. Larvae migrate through the skin and eyes.<br><strong>Symptoms:</strong> Intense itching, skin nodules, corneal scarring leading to blindness.<br><strong>Treatment:</strong> Ivermectin, given annually to kill the larvae.<br><strong>Prognosis:</strong> Good if treated early; blindness is irreversible once it occurs.",
+            testRationale: "The microscopic larvae (microfilariae) live in the skin, not the blood. A 'skin snip' takes a tiny, bloodless piece of skin, places it in saline, and technicians watch under a microscope for the worms to swim out."
+        },
+        {
+            name: "RSV infection",
+            symptoms: "A 6-month-old infant presents in December with a runny nose, high fever, and severe wheezing. The child is breathing rapidly and using chest muscles heavily to get air (retractions).",
+            options: ["Strep throat", "RSV infection", "Adenovirus infection", "Tuberculosis"],
+            tests: ["Rapid RSV antigen test from nasal wash/swab", "Blood culture", "Sputum AFB smear", "Lumbar puncture"],
+            summary: "<strong>Pathology:</strong> Respiratory Syncytial Virus, a common virus that causes mild colds in adults but severe bronchiolitis and pneumonia in infants and older adults.<br><strong>Symptoms:</strong> Wheezing, rapid breathing, fever, coughing.<br><strong>Treatment:</strong> Supportive care (oxygen, IV fluids). Antiviral Ribavirin for severe cases.<br><strong>Prognosis:</strong> Very good with hospital supportive care, though a major cause of infant hospitalization.",
+            testRationale: "The rapid antigen test detects RSV viral proteins directly from the mucus in the nose, allowing doctors to quickly isolate the contagious infant and avoid unnecessary antibiotics."
+        },
+        {
+            name: "Spongiform encephalopathies",
+            symptoms: "An elderly patient presents with a rapidly progressive, fatal neurodegenerative disease. They exhibit dementia, difficulty walking, and startling easily. Family history reveals a genetic mutation.",
+            options: ["Viral Encephalitis", "Spongiform encephalopathies", "Rabies", "Toxoplasmosis"],
+            tests: ["CSF Real-Time Quaking-Induced Conversion (RT-QuIC) test", "Blood culture", "Throat swab PCR", "Urinalysis"],
+            summary: "<strong>Pathology:</strong> A family of rare disorders (including familial CJD or Kuru) caused by prions—misfolded proteins that cause normal brain proteins to also misfold, creating 'sponge-like' holes in the brain.<br><strong>Symptoms:</strong> Rapid dementia, ataxia, behavioral changes.<br><strong>Treatment:</strong> Strictly supportive care.<br><strong>Prognosis:</strong> 100% fatal, as there is currently no way to stop or reverse prion replication.",
+            testRationale: "The RT-QuIC test is a revolutionary diagnostic tool that takes spinal fluid and encourages any microscopic amounts of rogue prions to multiply in a test tube until they become detectable, avoiding the need for a brain biopsy."
+        },
+        {
+            name: "Trichinellosis",
+            symptoms: "Patient presents with severe muscle pain, swelling around the eyes (periorbital edema), and fever. They report recently eating homemade jerky made from black bear meat.",
+            options: ["Lyme disease", "Trichinellosis", "Ascariasis", "Tetanus"],
+            tests: ["Muscle biopsy and blood test for eosinophilia", "Stool culture", "Throat culture", "Spinal tap"],
+            summary: "<strong>Pathology:</strong> Infection caused by Trichinella roundworms. Contracted by eating raw/undercooked meat of infected animals (pork, bear, walleye).<br><strong>Symptoms:</strong> GI distress initially, followed by muscle pain and eye swelling as larvae encyst in muscles.<br><strong>Treatment:</strong> Albendazole or Mebendazole, plus steroids for inflammation.<br><strong>Prognosis:</strong> Good with early treatment, though severe infections can affect the heart or brain.",
+            testRationale: "The larvae leave the stomach and burrow directly into the patient's skeletal muscles to form cysts. A muscle biopsy allows pathologists to view the curled-up worm larvae nestled between muscle fibers."
+        },
+        {
+            name: "Trichomoniasis",
+            symptoms: "Patient presents to the clinic with itching, burning during urination, and a frothy, yellowish-green discharge. Clinical exam reveals a 'strawberry cervix' (red, punctate spots).",
+            options: ["Syphilis", "Candidiasis", "Trichomoniasis", "HIV / AIDS"],
+            tests: ["Wet mount microscopy of discharge", "Blood culture", "Skin allergy test", "Stool sample"],
+            summary: "<strong>Pathology:</strong> A very common sexually transmitted infection caused by a protozoan parasite, Trichomonas vaginalis.<br><strong>Symptoms:</strong> Often asymptomatic in men; causes vaginitis, discharge, and irritation in women.<br><strong>Treatment:</strong> A single dose of prescription antibiotic medication (Metronidazole or Tinidazole).<br><strong>Prognosis:</strong> Excellent and easily curable, but both partners must be treated to prevent reinfection.",
+            testRationale: "Placing a sample of the discharge directly onto a slide with saline (a wet mount) allows the clinician to look through a microscope and see the flagellated parasites actively swimming around."
+        },
+        {
+            name: "Trypanosomiasis",
+            symptoms: "A safari guide in Eastern Africa presents with a high fever, extreme headache, and an enlarged, painful sore (chancre) on their neck where they were bitten by a large fly. They are rapidly becoming confused.",
+            options: ["Malaria", "Schistosomiasis", "Trypanosomiasis", "Ebola"],
+            tests: ["Microscopic examination of chancre fluid or blood", "Urinalysis", "Sputum culture", "Chest X-ray"],
+            summary: "<strong>Pathology:</strong> Acute African Trypanosomiasis caused by T. brucei rhodesiense, a fast-progressing parasite transmitted by the tsetse fly.<br><strong>Symptoms:</strong> Chancre at bite site, fever, rapid progression to central nervous system invasion.<br><strong>Treatment:</strong> Suramin for early stages; highly toxic melarsoprol for late stages affecting the brain.<br><strong>Prognosis:</strong> Fatal within months if untreated; treatable but requires dangerous drugs.",
+            testRationale: "Because the rhodesiense subspecies multiplies incredibly fast, large numbers of the parasite can be directly observed swimming in the fluid drawn from the initial bite wound or in a blood smear."
+        },
+        {
+            name: "Viral Encephalitis",
+            symptoms: "Patient presents in late summer with a sudden high fever, severe headache, confusion, stiff neck, and new-onset seizures. Reports multiple mosquito bites from a recent camping trip.",
+            options: ["Lyme disease", "Viral Encephalitis", "Rabies", "Tetanus"],
+            tests: ["Lumbar puncture (Spinal tap) for CSF PCR and antibodies", "Throat swab", "Skin biopsy", "Stool culture"],
+            summary: "<strong>Pathology:</strong> Inflammation of the brain itself, often caused by arboviruses (like West Nile) transmitted by mosquitoes, or by Herpes Simplex Virus.<br><strong>Symptoms:</strong> Fever, headache, altered mental state, seizures.<br><strong>Treatment:</strong> Supportive care for mosquito-borne viruses; IV Acyclovir if caused by Herpes.<br><strong>Prognosis:</strong> Varies wildly from full recovery to permanent brain damage or death, depending on the specific virus.",
+            testRationale: "The spinal tap draws Cerebrospinal Fluid (CSF) from around the brain and spinal cord. PCR tests on this fluid look for the specific viral DNA/RNA causing the brain inflammation, which guides treatment."
+        }
+    ];
+
+    // --- GAME STATE ---
+    let gamePool = [];
+    let currentDisease = null;
+    let score = 0;
+    let mistakes = 0;
+    let currentStep = 1; // 1: Suspect, 2: Test, 3: Diagnose
+    
+    // User selections
+    let selectedSuspect = "";
+    let selectedTest = "";
+    let selectedDiagnosis = "";
+
+    // Feedback Arrays
+    const goodFeedback = [
+        "Spot on, Doc! Let's hope the patient appreciates it more than the hospital cafeteria food.",
+        "Brilliant! You're the Sherlock Holmes of microbes.",
+        "Nailed it! Your brain is clearly not infected.",
+        "Excellent deduction. Dr. House would be mildly impressed.",
+        "Correct! We'll put your Nobel prize in the mail."
+    ];
+    
+    const badFeedback = [
+        "Oof. You diagnosed them with a paper cut when they have a parasite.",
+        "Not quite. The microbes are throwing a party, and you weren't invited.",
+        "Your diagnosis was so far off, the CDC called just to sigh heavily.",
+        "Incorrect. Please review the 'Do No Harm' portion of your oath.",
+        "Wrong. The patient is looking at you with deep concern."
+    ];
+
+    // --- FUNCTIONS ---
+    function shuffleArray(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+    }
+
+    function getRank(score) {
+        if (score < 5) return "Med Student";
+        if (score < 10) return "Junior Resident";
+        if (score < 15) return "Attending Physician";
+        if (score < 20) return "Chief Epidemiologist";
+        return "Savior of Humanity";
+    }
+
+    function startGame() {
+        document.getElementById("start-screen").classList.add("hidden");
+        document.getElementById("game-screen").classList.remove("hidden");
+        
+        // Clone and shuffle database for this session to ensure no repeats
+        gamePool = [...fullDiseaseDatabase];
+        shuffleArray(gamePool);
+        
+        score = 0;
+        mistakes = 0;
+        updateStats();
+        loadNextScenario();
+    }
+
+    function updateStats() {
+        document.getElementById("score-display").innerText = `Cures: ${score}/20`;
+        document.getElementById("mistakes-display").innerText = `Mistakes: ${mistakes}/10`;
+        document.getElementById("rank-display").innerText = `Rank: ${getRank(score)}`;
+    }
+
+    function loadNextScenario() {
+        if (gamePool.length === 0) {
+            // Failsafe in case database is smaller than required wins
+            gamePool = [...fullDiseaseDatabase];
+            shuffleArray(gamePool);
+        }
+        
+        currentDisease = gamePool.pop();
+        currentStep = 1;
+        selectedSuspect = "";
+        selectedTest = "";
+        selectedDiagnosis = "";
+
+        document.getElementById("feedback-area").classList.add("hidden");
+        document.getElementById("gameplay-area").classList.remove("hidden");
+        document.getElementById("scenario-text").innerHTML = `<strong>Patient File:</strong><br>${currentDisease.symptoms}`;
+        
+        renderStep();
+    }
+
+    function renderStep() {
+        const titleEl = document.getElementById("step-title");
+        const instructionEl = document.getElementById("step-instruction");
+        const optionsContainer = document.getElementById("options-container");
+        optionsContainer.innerHTML = "";
+
+        let optionsToRender = [];
+        let clickHandler = null;
+
+        if (currentStep === 1) {
+            titleEl.innerText = "Step 1: Initial Suspicion";
+            instructionEl.innerText = "Based on the symptoms, what do you suspect?";
+            // Shuffle the disease options
+            optionsToRender = [...currentDisease.options];
+            shuffleArray(optionsToRender);
+            
+            optionsToRender.forEach(opt => {
+                const btn = document.createElement("button");
+                btn.innerText = opt;
+                btn.onclick = () => {
+                    selectedSuspect = opt;
+                    currentStep = 2;
+                    renderStep();
+                };
+                optionsContainer.appendChild(btn);
+            });
+        } 
+        else if (currentStep === 2) {
+            titleEl.innerText = "Step 2: Order Tests";
+            instructionEl.innerText = `You suspect ${selectedSuspect}. What diagnostic test will you order?`;
+            
+            optionsToRender = [...currentDisease.tests];
+            shuffleArray(optionsToRender);
+
+            optionsToRender.forEach(opt => {
+                const btn = document.createElement("button");
+                btn.innerText = opt;
+                btn.onclick = () => {
+                    selectedTest = opt;
+                    currentStep = 3;
+                    renderStep();
+                };
+                optionsContainer.appendChild(btn);
+            });
+        } 
+        else if (currentStep === 3) {
+            titleEl.innerText = "Step 3: Final Diagnosis";
+            instructionEl.innerText = `Test ordered: ${selectedTest}. Time for the final call.`;
+            
+            optionsToRender = [...currentDisease.options];
+            shuffleArray(optionsToRender);
+
+            optionsToRender.forEach(opt => {
+                const btn = document.createElement("button");
+                btn.innerText = opt;
+                btn.onclick = () => {
+                    selectedDiagnosis = opt;
+                    checkDiagnosis();
+                };
+                optionsContainer.appendChild(btn);
+            });
+        }
+    }
+
+    function checkDiagnosis() {
+        document.getElementById("gameplay-area").classList.add("hidden");
+        document.getElementById("feedback-area").classList.remove("hidden");
+        
+        const feedbackMsg = document.getElementById("feedback-message");
+        const summaryBox = document.getElementById("disease-summary");
+        
+        const isCorrect = (selectedDiagnosis === currentDisease.name);
+
+        if (isCorrect) {
+            score++;
+            feedbackMsg.className = "feedback correct";
+            feedbackMsg.innerText = goodFeedback[Math.floor(Math.random() * goodFeedback.length)];
+        } else {
+            mistakes++;
+            feedbackMsg.className = "feedback incorrect";
+            feedbackMsg.innerText = badFeedback[Math.floor(Math.random() * badFeedback.length)] + 
+                `\n\nYou diagnosed: ${selectedDiagnosis}.\nActual Illness: ${currentDisease.name}.`;
+        }
+
+        updateStats();
+
+	// Show the summary
+	summaryBox.innerHTML = `<h3>${currentDisease.name}</h3>
+                        ${currentDisease.summary}<br><br>
+                        <strong>Diagnostic Rationale:</strong> ${currentDisease.testRationale}`;
+
+        // Check win/loss conditions
+        if (mistakes >= 10) {
+            setTimeout(() => {
+                document.getElementById("game-screen").classList.add("hidden");
+                document.getElementById("game-over-screen").classList.remove("hidden");
+            }, 3000);
+        } else if (score >= 20) {
+            setTimeout(() => {
+                document.getElementById("game-screen").classList.add("hidden");
+                document.getElementById("win-screen").classList.remove("hidden");
+            }, 3000);
+        }
+    }
+
+    function nextPatient() {
+        loadNextScenario();
+    }
+</script>
+
+</body>
+</html>
